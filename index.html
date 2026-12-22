@@ -1,620 +1,197 @@
-
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<meta name="theme-color" content="#080b18">
-<title>Flower Universe</title>
-
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#07130f">
+<title>Bloomverse — A world in bloom</title>
 <style>
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
-}
-
-html, body {
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-  background: #080b18;
-  touch-action: none;
-}
-
-canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
+:root{color-scheme:dark;--ink:#f5f4e9;--muted:#b8c8b9;--glass:rgba(8,22,17,.66)}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#07130f;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);touch-action:none}
+#world{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hud{position:fixed;z-index:3;left:16px;right:16px;top:14px;display:flex;align-items:flex-start;justify-content:space-between;pointer-events:none;gap:12px}
+.brand,.controls,.hint{background:var(--glass);border:1px solid rgba(255,255,255,.13);backdrop-filter:blur(12px);box-shadow:0 8px 32px #0003}
+.brand{padding:10px 14px;border-radius:16px;pointer-events:auto}
+.brand strong{display:block;font-size:15px;letter-spacing:.12em}
+.brand small{color:var(--muted);font-size:10px;letter-spacing:.18em;text-transform:uppercase}
+.controls{pointer-events:auto;display:flex;gap:6px;padding:6px;border-radius:14px}
+button{border:0;color:var(--ink);background:rgba(255,255,255,.1);border-radius:10px;padding:9px 12px;font:600 13px system-ui;cursor:pointer}
+button:active{transform:scale(.96)}
+#zoomReadout{position:fixed;z-index:3;left:50%;bottom:18px;transform:translateX(-50%);padding:9px 15px;border-radius:999px;background:var(--glass);border:1px solid rgba(255,255,255,.12);font-size:12px;color:#e6efdf;white-space:nowrap;pointer-events:none}
+#hint{position:fixed;z-index:3;left:50%;top:78px;transform:translateX(-50%);padding:8px 12px;border-radius:999px;background:var(--glass);border:1px solid rgba(255,255,255,.1);font-size:11px;color:#dce8db;white-space:nowrap;pointer-events:none;opacity:.9}
+#modal{position:fixed;inset:0;z-index:8;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.76);backdrop-filter:blur(8px)}
+#modal.show{display:flex}
+.modalCard{width:min(560px,100%);background:#10251b;border:1px solid #ffffff25;border-radius:22px;overflow:hidden;box-shadow:0 25px 90px #0009}
+.modalCard img{display:block;width:100%;height:min(52vh,360px);object-fit:cover;background:#263e2c}
+.modalBody{padding:16px 18px 18px}
+.modalBody h2{margin:0 0 5px;font-size:20px}
+.modalBody p{margin:0 0 14px;color:#c5d4c5;font-size:13px;line-height:1.5}
+.modalActions{display:flex;justify-content:flex-end;gap:8px}
+#toast{position:fixed;z-index:5;left:50%;top:50%;transform:translate(-50%,-50%);padding:10px 14px;background:#0b1b13dd;border:1px solid #ffffff24;border-radius:12px;color:#f5f4e9;font-size:12px;opacity:0;transition:opacity .25s;pointer-events:none}
+@media(max-width:520px){.brand{padding:8px 11px}.brand strong{font-size:13px}.brand small{font-size:9px}.controls button{padding:8px 9px}.controls button span{display:none}#hint{top:72px;font-size:10px}}
 </style>
 </head>
-
 <body>
-
-<script type="module">
-
-import * as THREE from
-'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
-
-// ===================================
-// 1. SCENE AND CAMERA
-// ===================================
-
-const scene = new THREE.Scene();
-
-scene.background = new THREE.Color(0x080b18);
-scene.fog = new THREE.Fog(0x080b18, 12, 28);
-
-const camera = new THREE.PerspectiveCamera(
-  42,
-  innerWidth / innerHeight,
-  0.1,
-  100
-);
-
-camera.position.set(0, 3.1, 8);
-camera.lookAt(0, 2.1, 0);
-
-// ===================================
-// 2. RENDERER
-// ===================================
-
-const renderer = new THREE.WebGLRenderer({
-  antialias: true,
-  powerPreference: "high-performance"
-});
-
-renderer.setSize(innerWidth, innerHeight);
-
-renderer.setPixelRatio(
-  Math.min(window.devicePixelRatio, 1.5)
-);
-
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.35;
-
-document.body.appendChild(renderer.domElement);
-
-// ===================================
-// 3. LIGHTING
-// ===================================
-
-scene.add(new THREE.HemisphereLight(
-  0xffd9ec,
-  0x17251b,
-  1.7
-));
-
-const mainLight = new THREE.DirectionalLight(
-  0xffd6e9,
-  2.8
-);
-
-mainLight.position.set(-3, 6, 5);
-scene.add(mainLight);
-
-const pinkGlow = new THREE.PointLight(
-  0xff559f,
-  2.2,
-  9
-);
-
-pinkGlow.position.set(0, 3, 2);
-scene.add(pinkGlow);
-
-const goldenGlow = new THREE.PointLight(
-  0xffb84d,
-  1,
-  5
-);
-
-goldenGlow.position.set(0, 2.5, 1);
-scene.add(goldenGlow);
-
-// ===================================
-// 4. FLOWER STRUCTURE
-// ===================================
-
-const flower = new THREE.Group();
-scene.add(flower);
-
-const stemMaterial = new THREE.MeshStandardMaterial({
-  color: 0x287b42,
-  roughness: 0.8
-});
-
-// Curved stem
-const stemPoints = [
-  new THREE.Vector3(0, 0, 0),
-  new THREE.Vector3(-0.03, 0.6, 0),
-  new THREE.Vector3(0.04, 1.3, 0),
-  new THREE.Vector3(0, 2.15, 0)
-];
-
-const stemCurve = new THREE.CatmullRomCurve3(stemPoints);
-
-const stem = new THREE.Mesh(
-  new THREE.TubeGeometry(stemCurve, 24, 0.055, 10, false),
-  stemMaterial
-);
-
-flower.add(stem);
-
-// ===================================
-// 5. LEAVES
-// ===================================
-
-function createLeaf(side, height, angle) {
-
-  const leafGroup = new THREE.Group();
-
-  leafGroup.position.set(0, height, 0);
-  leafGroup.rotation.z = angle;
-
-  const leaf = new THREE.Mesh(
-    new THREE.SphereGeometry(1, 24, 16),
-    new THREE.MeshPhysicalMaterial({
-      color: 0x318e49,
-      roughness: 0.48,
-      clearcoat: 0.25
-    })
-  );
-
-  leaf.scale.set(0.32, 0.075, 0.65);
-  leaf.rotation.z = side * 0.35;
-
-  leafGroup.add(leaf);
-
-  // Leaf vein
-  const vein = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.008, 0.008, 0.85, 6),
-    new THREE.MeshStandardMaterial({
-      color: 0x8acb72
-    })
-  );
-
-  vein.rotation.z = Math.PI / 2;
-  vein.scale.x = 0.7;
-  leafGroup.add(vein);
-
-  flower.add(leafGroup);
-
-  return leafGroup;
+<canvas id="world" aria-label="An interactive universe made of flowers"></canvas>
+<div class="hud">
+  <div class="brand"><strong>BLOOMVERSE</strong><small>A world in bloom</small></div>
+  <div class="controls">
+    <button id="out" aria-label="Zoom out">− <span>Zoom</span></button>
+    <button id="home" aria-label="Return to the beginning">⌂ <span>Home</span></button>
+    <button id="in" aria-label="Zoom in">+ <span>Zoom</span></button>
+  </div>
+</div>
+<div id="hint">Pinch to explore · Drag to move · Tap a scene to open it</div>
+<div id="zoomReadout">One little flower</div>
+<div id="toast"></div>
+<div id="modal">
+  <div class="modalCard">
+    <img id="modalImg" alt="">
+    <div class="modalBody">
+      <h2 id="modalTitle"></h2>
+      <p id="modalText"></p>
+      <div class="modalActions"><button id="closeModal">Close</button></div>
+    </div>
+  </div>
+</div>
+<script>
+(() => {
+'use strict';
+const canvas=document.getElementById('world'),ctx=canvas.getContext('2d',{alpha:false});
+const readout=document.getElementById('zoomReadout'),toast=document.getElementById('toast');
+let W=0,H=0,DPR=1,zoom=24,targetZoom=24,panX=0,panY=0,targetX=0,targetY=0;
+let lastTime=0,particles=[],flowers=[],stars=[],portals=[],hitAreas=[];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const rand=(seed)=>{let x=Math.sin(seed*127.1+311.7)*43758.5453;return x-Math.floor(x)};
+function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=Math.floor(W*DPR);canvas.height=Math.floor(H*DPR);canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(DPR,0,0,DPR,0,0);seedScene()}
+function seedScene(){
+ stars=Array.from({length:260},(_,i)=>({x:rand(i+2),y:rand(i+90),r:.3+rand(i+8)*1.4,a:.25+rand(i+30)*.7,p:rand(i+55)*6}));
+ particles=Array.from({length:90},(_,i)=>({x:rand(i+201),y:rand(i+321),s:1+rand(i+44)*2,v:.2+rand(i+88)*.6,p:rand(i+99)*6}));
+ flowers=Array.from({length:250},(_,i)=>({x:(rand(i+401)-.5)*2,y:(rand(i+601)-.5)*2,size:5+rand(i+701)*12,h:[330,45,275,190,10,120,55,300][i%8]+rand(i+900)*35,phase:rand(i+1001)*6,kind:i%5}));
 }
-
-const leaf1 = createLeaf(-1, 0.85, -0.4);
-const leaf2 = createLeaf(1, 1.35, 0.45);
-
-// ===================================
-// 6. FLOWER BLOOM
-// ===================================
-
-const bloom = new THREE.Group();
-
-bloom.position.set(0, 2.15, 0);
-flower.add(bloom);
-
-// Petal geometry: radial, curved and rounded
-function createPetalGeometry(length, width) {
-
-  const positions = [];
-  const indices = [];
-
-  const rows = 24;
-  const cols = 16;
-
-  for (let i = 0; i <= rows; i++) {
-
-    const t = i / rows;
-
-    const shape = Math.pow(
-      Math.sin(Math.PI * t),
-      0.72
-    );
-
-    for (let j = 0; j <= cols; j++) {
-
-      const v = (j / cols) * 2 - 1;
-
-      const x = t * length;
-
-      const y = v * width * shape;
-
-      const z =
-        0.13 * Math.sin(Math.PI * t) +
-        0.12 * v * v * shape;
-
-      positions.push(x, y, z);
-    }
-  }
-
-  for (let i = 0; i < rows; i++) {
-
-    for (let j = 0; j < cols; j++) {
-
-      const a = i * (cols + 1) + j;
-      const b = a + cols + 1;
-
-      indices.push(a, b, a + 1);
-      indices.push(b, b + 1, a + 1);
-    }
-  }
-
-  const geometry = new THREE.BufferGeometry();
-
-  geometry.setAttribute(
-    'position',
-    new THREE.Float32BufferAttribute(positions, 3)
-  );
-
-  geometry.setIndex(indices);
-  geometry.computeVertexNormals();
-
-  return geometry;
+function roundedRect(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r)}
+function gradient(x,y,r,c1,c2){let g=ctx.createRadialGradient(x-r*.2,y-r*.35,1,x,y,r);g.addColorStop(0,c1);g.addColorStop(1,c2);return g}
+function drawFlower(x,y,size,hue,time,kind=0,scale=1){
+ const sway=Math.sin(time*.0015+x*.04+y*.03)*size*.12;
+ ctx.save();ctx.translate(x+sway,y);ctx.rotate(Math.sin(time*.001+x)*.04);
+ const petals=kind===1?8:kind===2?5:kind===3?12:10;
+ const len=size*(kind===2?1.25:1),width=size*.45;
+ for(let i=0;i<petals;i++){
+  let a=i*Math.PI*2/petals;
+  ctx.save();ctx.rotate(a);
+  ctx.beginPath();ctx.ellipse(0,-len*.62,width*.72,len*.7,0,0,Math.PI*2);
+  ctx.fillStyle=gradient(0,-len*.6,len*.8,`hsla(${hue+i*2},95%,82%,.98)`,`hsla(${hue},75%,42%,.98)`);
+  ctx.fill();ctx.strokeStyle=`hsla(${hue},70%,28%,.35)`;ctx.lineWidth=.6;ctx.stroke();ctx.restore();
+ }
+ ctx.beginPath();ctx.arc(0,0,size*.22,0,Math.PI*2);ctx.fillStyle=kind===1?'#5b3214':'#f7c94b';ctx.fill();
+ ctx.beginPath();ctx.arc(-size*.05,-size*.06,size*.08,0,Math.PI*2);ctx.fillStyle='#fff2a8';ctx.fill();
+ ctx.restore();
 }
-
-// ===================================
-// 7. PETAL LAYERS
-// ===================================
-
-const petalWaves = [];
-
-const petalColours = [
-  0xffb5d1,
-  0xff85b4,
-  0xf46b9e,
-  0xffc5d9,
-  0xe95796,
-  0xff9fc5,
-  0xffd0df
-];
-
-function createPetalLayer(
-  count,
-  length,
-  width,
-  scale,
-  tilt
-) {
-
-  const geometry = createPetalGeometry(
-    length,
-    width
-  );
-
-  for (let i = 0; i < count; i++) {
-
-    const angle =
-      (i / count) * Math.PI * 2 +
-      Math.random() * 0.12;
-
-    const group = new THREE.Group();
-
-    group.rotation.z = angle;
-    group.rotation.y = tilt;
-
-    const material = new THREE.MeshPhysicalMaterial({
-
-      color: petalColours[
-        Math.floor(Math.random() * petalColours.length)
-      ],
-
-      roughness: 0.38,
-      metalness: 0,
-      clearcoat: 0.4,
-      clearcoatRoughness: 0.3,
-      side: THREE.DoubleSide
-    });
-
-    const petal = new THREE.Mesh(
-      geometry,
-      material
-    );
-
-    petal.scale.setScalar(
-      scale * (0.92 + Math.random() * 0.16)
-    );
-
-    group.add(petal);
-    bloom.add(group);
-
-    petalWaves.push({
-      group: group,
-      base: tilt,
-      phase: Math.random() * Math.PI * 2,
-      speed: 0.7 + Math.random() * 0.6,
-      amount: 0.012 + Math.random() * 0.018
-    });
-  }
+function drawSingle(time){
+ const cx=W/2,cy=H/2+20,s=Math.min(W,H)*.23;
+ // soft backdrop
+ let g=ctx.createRadialGradient(cx,cy,10,cx,cy,s*2.7);g.addColorStop(0,'#263d2b');g.addColorStop(1,'#07130f');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+ // stem and leaves
+ ctx.save();ctx.translate(cx,cy+s*.65);ctx.strokeStyle='#4f9b52';ctx.lineWidth=Math.max(5,s*.045);ctx.lineCap='round';ctx.beginPath();ctx.moveTo(0,0);ctx.quadraticCurveTo(-s*.12,-s*.55,0,-s*1.15);ctx.stroke();
+ for(let i=0;i<2;i++){ctx.save();ctx.rotate(i?-.65:2.5);ctx.fillStyle='#348b4c';ctx.beginPath();ctx.ellipse(s*.28,-s*.25,s*.32,s*.11,-.3,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#9bd27d';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(0,-s*.25);ctx.lineTo(s*.52,-s*.25);ctx.stroke();ctx.restore()}
+ ctx.restore();
+ drawFlower(cx,cy-s*.25,s*.78,318,time,3);
+ for(let i=0;i<25;i++){let a=rand(i+12)*Math.PI*2,r=s*(1.15+rand(i+19)*.8);let x=cx+Math.cos(a)*r,y=cy+Math.sin(a)*r;ctx.fillStyle=`rgba(255,220,170,${.2+rand(i+31)*.4})`;ctx.beginPath();ctx.arc(x,y,1+rand(i+45)*2,0,7);ctx.fill()}
 }
-
-// Outer petals
-createPetalLayer(14, 1.12, 0.34, 1, 0.12);
-
-// Middle petals
-createPetalLayer(12, 0.91, 0.31, 0.91, 0.22);
-
-// Inner petals
-createPetalLayer(10, 0.70, 0.27, 0.80, 0.34);
-
-// ===================================
-// 8. GOLDEN FLOWER CENTRE
-// ===================================
-
-const centre = new THREE.Mesh(
-  new THREE.SphereGeometry(0.25, 32, 32),
-
-  new THREE.MeshPhysicalMaterial({
-    color: 0xffbc43,
-    roughness: 0.5,
-    metalness: 0.08,
-    clearcoat: 0.4
-  })
-);
-
-centre.scale.set(1, 0.8, 0.75);
-centre.position.z = 0.12;
-
-bloom.add(centre);
-
-// Tiny golden seeds
-const seedMaterial = new THREE.MeshStandardMaterial({
-  color: 0xffe18b,
-  roughness: 0.55
-});
-
-for (let i = 0; i < 70; i++) {
-
-  const angle = i * 2.399;
-  const radius = 0.19 * Math.sqrt(i / 70);
-
-  const seed = new THREE.Mesh(
-    new THREE.SphereGeometry(0.014, 7, 7),
-    seedMaterial
-  );
-
-  seed.position.set(
-    Math.cos(angle) * radius,
-    Math.sin(angle) * radius,
-    0.28 + Math.random() * 0.04
-  );
-
-  bloom.add(seed);
+function drawGarden(time,dense=1){
+ const cx=W/2,cy=H/2,span=Math.max(W,H)*.72;
+ let bg=ctx.createLinearGradient(0,0,W,H);bg.addColorStop(0,'#183b2b');bg.addColorStop(.5,'#285637');bg.addColorStop(1,'#102c20');ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+ // winding paths
+ ctx.strokeStyle='#b9a47a';ctx.lineWidth=Math.max(12,W*.045);ctx.lineCap='round';ctx.beginPath();ctx.moveTo(-30,H*.75);ctx.bezierCurveTo(W*.3,H*.45,W*.55,H*.8,W+30,H*.28);ctx.stroke();
+ ctx.strokeStyle='#d4c294';ctx.lineWidth=2;ctx.stroke();
+ for(let i=0;i<flowers.length;i++){let f=flowers[i],x=cx+f.x*span,y=cy+f.y*span;if(x< -30||x>W+30||y< -30||y>H+30)continue;let sz=(f.size*(.5+rand(i+90)))*dense;drawFlower(x,y,sz,f.h,time+f.phase,f.kind)}
+ for(let i=0;i<14;i++){let x=rand(i+500)*W,y=rand(i+600)*H;ctx.fillStyle='#255d36';ctx.beginPath();ctx.arc(x,y,12+rand(i+700)*28,0,7);ctx.fill()}
 }
-
-// ===================================
-// 9. FLOATING PARTICLES
-// ===================================
-
-const particlePositions = [];
-
-for (let i = 0; i < 150; i++) {
-
-  particlePositions.push(
-    (Math.random() - 0.5) * 12,
-    Math.random() * 9,
-    -2 - Math.random() * 10
-  );
+function drawFarm(time){
+ drawGarden(time,1.45);
+ // broad patterned flower fields
+ for(let row=0;row<7;row++){let y=H*(.15+row*.12);ctx.strokeStyle=`hsla(${row%2?42:310},70%,65%,.23)`;ctx.lineWidth=H*.045;ctx.beginPath();ctx.moveTo(-20,y);ctx.bezierCurveTo(W*.25,y-25,W*.7,y+25,W+20,y-10);ctx.stroke()}
 }
-
-const particleGeometry = new THREE.BufferGeometry();
-
-particleGeometry.setAttribute(
-  'position',
-  new THREE.Float32BufferAttribute(
-    particlePositions,
-    3
-  )
-);
-
-const particles = new THREE.Points(
-  particleGeometry,
-
-  new THREE.PointsMaterial({
-    color: 0xffc4df,
-    size: 0.035,
-    transparent: true,
-    opacity: 0.8
-  })
-);
-
-scene.add(particles);
-
-// ===================================
-// 10. STAR BACKGROUND
-// ===================================
-
-const starPositions = [];
-
-for (let i = 0; i < 500; i++) {
-
-  starPositions.push(
-    (Math.random() - 0.5) * 30,
-    Math.random() * 16,
-    -5 - Math.random() * 20
-  );
+function drawKenya(time){
+ let bg=ctx.createLinearGradient(0,0,W,H);bg.addColorStop(0,'#173e2b');bg.addColorStop(.55,'#426b3b');bg.addColorStop(1,'#b08b55');ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+ // stylised rolling Kenyan highlands
+ for(let j=0;j<5;j++){ctx.fillStyle=['#315e3b','#3c7544','#507f48','#8a9951','#b49a62'][j];ctx.beginPath();ctx.moveTo(0,H*(.45+j*.1));for(let x=0;x<=W+20;x+=20)ctx.lineTo(x,H*(.38+j*.1)+Math.sin(x*.008+j)*H*.07);ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.closePath();ctx.fill()}
+ // flower mosaics on land
+ for(let i=0;i<190;i++){let x=rand(i+1200)*W,y=H*(.38+rand(i+1300)*.55);drawFlower(x,y,3+rand(i+1400)*5,[345,50,275,190,20,120][i%6],time+i,i%5)}
+ ctx.fillStyle='#f4e6c5';ctx.font=`600 ${Math.max(12,Math.min(18,W*.035))}px system-ui`;ctx.textAlign='center';ctx.fillText('KENYA · A LAND IN BLOOM',W/2,H*.17);
+ // portal cards
+ portals=[
+ {x:W*.22,y:H*.42,w:W*.25,h:H*.22,title:'The rose valley',desc:'A valley alive with roses in every shade.',url:'https://images.unsplash.com/photo-1494972308805-463bc619d34e?w=1000&q=85'},
+ {x:W*.67,y:H*.39,w:W*.25,h:H*.22,title:'The sunflower fields',desc:'Golden flowers stretching towards the sun.',url:'https://images.unsplash.com/photo-1470509037663-253afd7f0f51?w=1000&q=85'},
+ {x:W*.25,y:H*.73,w:W*.25,h:H*.2,title:'The wildflower garden',desc:'A colourful gathering of wild blooms.',url:'https://images.unsplash.com/photo-1490750967868-88aa4486c946?w=1000&q=85'},
+ {x:W*.69,y:H*.72,w:W*.25,h:H*.2,title:'The orchid grove',desc:'A quiet garden filled with delicate flowers.',url:'https://images.unsplash.com/photo-1566908829550-e6551b00979b?w=1000&q=85'}
+ ];
+ hitAreas=[];
+ portals.forEach(p=>{ctx.save();ctx.shadowColor='#0008';ctx.shadowBlur=18;roundedRect(p.x,p.y,p.w,p.h,14);ctx.fillStyle='#173425';ctx.fill();ctx.restore();
+  ctx.save();roundedRect(p.x,p.y,p.w,p.h,14);ctx.clip();let im=portalImages[p.title];if(im&&im.complete&&im.naturalWidth){ctx.drawImage(im,p.x,p.y,p.w,p.h)}else{let g=ctx.createLinearGradient(p.x,p.y,p.x+p.w,p.y+p.h);g.addColorStop(0,'#e5a5b6');g.addColorStop(.5,'#718e54');g.addColorStop(1,'#f3c65c');ctx.fillStyle=g;ctx.fillRect(p.x,p.y,p.w,p.h);for(let k=0;k<22;k++)drawFlower(p.x+rand(k+22)*p.w,p.y+rand(k+55)*p.h,4+rand(k+4)*8,k*29,time,k%5)}ctx.fillStyle='rgba(0,0,0,.3)';ctx.fillRect(p.x,p.y+p.h*.62,p.w,p.h*.38);ctx.fillStyle='white';ctx.font=`600 ${Math.max(10,W*.025)}px system-ui`;ctx.textAlign='left';ctx.fillText(p.title,p.x+10,p.y+p.h*.83);ctx.restore();hitAreas.push(p)});
 }
-
-const starGeometry = new THREE.BufferGeometry();
-
-starGeometry.setAttribute(
-  'position',
-  new THREE.Float32BufferAttribute(starPositions, 3)
-);
-
-const stars = new THREE.Points(
-  starGeometry,
-
-  new THREE.PointsMaterial({
-    color: 0xffffff,
-    size: 0.025,
-    transparent: true,
-    opacity: 0.85
-  })
-);
-
-scene.add(stars);
-
-// ===================================
-// 11. MOBILE ZOOM
-// ===================================
-
-let zoom = 8;
-let previousDistance = 0;
-
-const activePointers = new Map();
-
-function updateZoom(value) {
-
-  zoom = THREE.MathUtils.clamp(value, 3.5, 15);
-
-  camera.position.z = zoom;
-
-  camera.position.y = 2.1 + (zoom - 8) * 0.2;
-
-  camera.lookAt(0, 2.1, 0);
+const portalImages={};
+function loadPortals(){const data=[['The rose valley','https://images.unsplash.com/photo-1494972308805-463bc619d34e?w=1000&q=85'],['The sunflower fields','https://images.unsplash.com/photo-1470509037663-253afd7f0f51?w=1000&q=85'],['The wildflower garden','https://images.unsplash.com/photo-1490750967868-88aa4486c946?w=1000&q=85'],['The orchid grove','https://images.unsplash.com/photo-1566908829550-e6551b00979b?w=1000&q=85']];data.forEach(([name,url])=>{let im=new Image();im.crossOrigin='anonymous';im.src=url;portalImages[name]=im})}
+function drawEarth(time){
+ ctx.fillStyle='#07131b';ctx.fillRect(0,0,W,H);
+ const r=Math.min(W,H)*.39,cx=W/2,cy=H/2;
+ let ocean=ctx.createRadialGradient(cx-r*.3,cy-r*.4,r*.05,cx,cy,r);ocean.addColorStop(0,'#6fc6d8');ocean.addColorStop(.65,'#1879a0');ocean.addColorStop(1,'#092b55');
+ ctx.save();ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.clip();ctx.fillStyle=ocean;ctx.fillRect(cx-r,cy-r,2*r,2*r);
+ // recognisable stylised continent silhouettes
+ const land='#5d9b57',flower='#d9b75c';
+ function poly(points,fill=land){ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(cx+x*r,cy+y*r):ctx.moveTo(cx+x*r,cy+y*r));ctx.closePath();ctx.fillStyle=fill;ctx.fill()}
+ poly([[-.78,-.48],[-.56,-.65],[-.32,-.6],[-.2,-.4],[-.34,-.18],[-.48,-.1],[-.57,.1],[-.7,.03],[-.82,-.2]]);
+ poly([[-.2,-.1],[.02,-.22],[.2,-.1],[.24,.12],[.13,.35],[.04,.66],[-.08,.45],[-.18,.18]]);
+ poly([[.03,-.65],[.32,-.73],[.58,-.58],[.78,-.4],[.68,-.2],[.48,-.15],[.35,-.32],[.15,-.27],[.04,-.43]]);
+ poly([[.25,.18],[.42,.1],[.58,.24],[.55,.46],[.4,.55],[.25,.39]]);
+ // flower speckles across land
+ for(let i=0;i<700;i++){let x=(rand(i+1700)-.5)*1.8,y=(rand(i+1800)-.5)*1.6;if(Math.hypot(x,y)>.94)continue;let xx=cx+x*r,yy=cy+y*r;ctx.fillStyle=`hsla(${[45,320,120,285,8][i%5]},85%,70%,.8)`;ctx.beginPath();ctx.arc(xx,yy,1+rand(i+1900)*2,0,7);ctx.fill()}
+ // cloud wisps
+ for(let i=0;i<30;i++){ctx.fillStyle='rgba(255,255,255,.1)';ctx.beginPath();ctx.ellipse(cx+(rand(i+2000)-.5)*r*1.5,cy+(rand(i+2100)-.5)*r*1.5,10+rand(i+2200)*35,3,rand(i+2300),0,7);ctx.fill()}
+ ctx.restore();ctx.strokeStyle='#8ad8ed';ctx.lineWidth=2;ctx.beginPath();ctx.arc(cx,cy,r,0,7);ctx.stroke();
+ ctx.fillStyle='#eaf5e9';ctx.font=`600 ${Math.max(13,W*.035)}px system-ui`;ctx.textAlign='center';ctx.fillText('EARTH · EVERY LAND IN BLOOM',cx,cy+r+34);
 }
-
-renderer.domElement.addEventListener(
-  'pointerdown',
-  e => {
-
-    renderer.domElement.setPointerCapture(e.pointerId);
-
-    activePointers.set(e.pointerId, {
-      x: e.clientX,
-      y: e.clientY
-    });
-
-    if (activePointers.size === 2) {
-
-      const p = [...activePointers.values()];
-
-      previousDistance = Math.hypot(
-        p[0].x - p[1].x,
-        p[0].y - p[1].y
-      );
-    }
-  }
-);
-
-renderer.domElement.addEventListener(
-  'pointermove',
-  e => {
-
-    if (!activePointers.has(e.pointerId)) return;
-
-    activePointers.set(e.pointerId, {
-      x: e.clientX,
-      y: e.clientY
-    });
-
-    if (activePointers.size === 2) {
-
-      const p = [...activePointers.values()];
-
-      const currentDistance = Math.hypot(
-        p[0].x - p[1].x,
-        p[0].y - p[1].y
-      );
-
-      if (previousDistance > 0) {
-
-        updateZoom(
-          zoom * previousDistance / currentDistance
-        );
-      }
-
-      previousDistance = currentDistance;
-    }
-  }
-);
-
-function endPointer(e) {
-
-  activePointers.delete(e.pointerId);
-  previousDistance = 0;
+function drawGalaxy(time){
+ ctx.fillStyle='#050711';ctx.fillRect(0,0,W,H);
+ stars.forEach(s=>{let a=s.a*(.65+.35*Math.sin(time*.001+s.p));ctx.fillStyle=`rgba(220,235,255,${a})`;ctx.beginPath();ctx.arc(s.x*W,s.y*H,s.r,0,7);ctx.fill()});
+ let cx=W/2,cy=H/2,rr=Math.min(W,H)*.31;
+ // spiral galaxy arms
+ ctx.save();ctx.translate(cx,cy);ctx.rotate(time*.000025);
+ for(let arm=0;arm<4;arm++){ctx.save();ctx.rotate(arm*Math.PI/2);for(let i=0;i<450;i++){let t=i/450,a=t*5.2,r=t*rr;let x=Math.cos(a)*r,y=Math.sin(a)*r*.55;ctx.fillStyle=`hsla(${210+t*100},85%,${55+t*25}%,${.2+rand(i+arm*900)*.65})`;ctx.beginPath();ctx.arc(x,y,1+rand(i+arm*300)*2.2,0,7);ctx.fill()}ctx.restore()}
+ let core=ctx.createRadialGradient(0,0,1,0,0,rr*.25);core.addColorStop(0,'#fff4c9');core.addColorStop(.3,'#e6a4d5');core.addColorStop(1,'rgba(95,100,190,0)');ctx.fillStyle=core;ctx.beginPath();ctx.arc(0,0,rr*.25,0,7);ctx.fill();ctx.restore();
+ // planets
+ for(let i=0;i<5;i++){let a=time*.00012+i*1.25,r=rr*(.65+i*.17),x=cx+Math.cos(a)*r,y=cy+Math.sin(a)*r*.45,pr=3+i*1.8;ctx.fillStyle=['#d6a06a','#79b8ca','#c77c7c','#b3a4db','#d7d3a0'][i];ctx.beginPath();ctx.arc(x,y,pr,0,7);ctx.fill()}
+ ctx.fillStyle='#dce4f1';ctx.font='600 13px system-ui';ctx.textAlign='center';ctx.fillText('THE UNIVERSE',cx,H*.9);
 }
-
-renderer.domElement.addEventListener(
-  'pointerup',
-  endPointer
-);
-
-renderer.domElement.addEventListener(
-  'pointercancel',
-  endPointer
-);
-
-renderer.domElement.addEventListener(
-  'wheel',
-  e => updateZoom(zoom + e.deltaY * 0.01),
-  { passive: true }
-);
-
-// ===================================
-// 12. ANIMATION
-// ===================================
-
-const clock = new THREE.Clock();
-
-function animate() {
-
-  requestAnimationFrame(animate);
-
-  const t = clock.getElapsedTime();
-
-  // Entire flower moves gently
-  flower.rotation.z =
-    Math.sin(t * 0.7) * 0.025;
-
-  flower.rotation.x =
-    Math.sin(t * 0.5) * 0.012;
-
-  // Individual petals respond to breeze
-  for (const p of petalWaves) {
-
-    p.group.rotation.y =
-      p.base +
-      Math.sin(t * p.speed + p.phase) * p.amount;
-  }
-
-  // Natural breathing
-  bloom.scale.setScalar(
-    1 + Math.sin(t * 0.9) * 0.008
-  );
-
-  // Floating particles
-  particles.rotation.y = t * 0.018;
-
-  // Slowly moving stars
-  stars.rotation.y = t * 0.004;
-
-  renderer.render(scene, camera);
+function stage(){if(zoom<.55)return 5;if(zoom<1.65)return 4;if(zoom<4.2)return 3;if(zoom<9)return 2;if(zoom<20)return 1;return 0}
+function stageName(s){return ['One little flower','A garden of many blooms','A flower-covered farm','Kenya · explore the regions','Planet Earth · a world in bloom','The galaxy and beyond'][s]}
+function draw(time){
+ let s=stage();ctx.setTransform(DPR,0,0,DPR,0,0);ctx.translate(panX,panY);
+ if(s===0)drawSingle(time);else if(s===1)drawGarden(time,1.05);else if(s===2)drawFarm(time);else if(s===3)drawKenya(time);else if(s===4)drawEarth(time);else drawGalaxy(time);
+ // drifting pollen, gentle movement
+ if(s<=2){particles.forEach(p=>{p.y-=.00008*p.v;if(p.y<0)p.y=1;let x=p.x*W+Math.sin(time*.0005+p.p)*10,y=p.y*H;ctx.fillStyle='rgba(255,238,178,.55)';ctx.beginPath();ctx.arc(x,y,p.s,0,7);ctx.fill()})}
+ readout.textContent=stageName(s);
 }
-
-animate();
-
-// ===================================
-// 13. SCREEN RESIZE
-// ===================================
-
-window.addEventListener('resize', () => {
-
-  camera.aspect = innerWidth / innerHeight;
-
-  camera.updateProjectionMatrix();
-
-  renderer.setSize(innerWidth, innerHeight);
-
-  renderer.setPixelRatio(
-    Math.min(window.devicePixelRatio, 1.5)
-  );
-});
-
+function animate(t){let dt=Math.min(32,t-lastTime||16);lastTime=t;zoom+=(targetZoom-zoom)*Math.min(1,dt*.009);panX+=(targetX-panX)*.12;panY+=(targetY-panY)*.12;draw(t);requestAnimationFrame(animate)}
+function zoomAt(factor,x=W/2,y=H/2){let old=targetZoom;targetZoom=clamp(targetZoom*factor,.25,42);let ratio=targetZoom/old;targetX=clamp(x-(x-targetX)*ratio,-W*.8,W*.8);targetY=clamp(y-(y-targetY)*ratio,-H*.8,H*.8)}
+document.getElementById('in').onclick=()=>zoomAt(1.35);
+document.getElementById('out').onclick=()=>zoomAt(1/1.35);
+document.getElementById('home').onclick=()=>{targetZoom=24;targetX=0;targetY=0};
+let pointers=new Map(),lastDist=0,lastMid=null,dragStart=null;
+canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pointers.size===1)dragStart={x:e.clientX,y:e.clientY,px:targetX,py:targetY};if(pointers.size===2){let a=[...pointers.values()];lastDist=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);lastMid={x:(a[0].x+a[1].x)/2,y:(a[0].y+a[1].y)/2}}});
+canvas.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))return;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pointers.size===1&&dragStart){targetX=dragStart.px+(e.clientX-dragStart.x);targetY=dragStart.py+(e.clientY-dragStart.y)}else if(pointers.size===2){let a=[...pointers.values()],d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y),m={x:(a[0].x+a[1].x)/2,y:(a[0].y+a[1].y)/2};if(lastDist>0)zoomAt(d/lastDist,m.x,m.y);lastDist=d;lastMid=m}});
+function endPointer(e){pointers.delete(e.pointerId);if(pointers.size<2)lastDist=0;if(pointers.size===0)dragStart=null}
+canvas.addEventListener('pointerup',endPointer);canvas.addEventListener('pointercancel',endPointer);
+canvas.addEventListener('wheel',e=>{e.preventDefault();zoomAt(e.deltaY<0?1.12:.89,e.clientX,e.clientY)},{passive:false});
+canvas.addEventListener('click',e=>{if(stage()!==3)return;let r=canvas.getBoundingClientRect(),x=e.clientX-r.left-panX,y=e.clientY-r.top-panY;for(let p of hitAreas){if(x>=p.x&&x<=p.x+p.w&&y>=p.y&&y<=p.y+p.h){openPortal(p);return}}});
+function openPortal(p){document.getElementById('modalTitle').textContent=p.title;document.getElementById('modalText').textContent=p.desc;let im=document.getElementById('modalImg');im.src=p.url;im.alt=p.title;document.getElementById('modal').classList.add('show')}
+document.getElementById('closeModal').onclick=()=>document.getElementById('modal').classList.remove('show');
+document.getElementById('modal').addEventListener('click',e=>{if(e.target.id==='modal')e.currentTarget.classList.remove('show')});
+let toastTimer;function showToast(msg){toast.textContent=msg;toast.style.opacity=1;clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.style.opacity=0,1800)}
+window.addEventListener('keydown',e=>{if(e.key==='+'||e.key==='=')zoomAt(1.2);if(e.key==='-')zoomAt(.83);if(e.key==='Escape')document.getElementById('modal').classList.remove('show')});
+loadPortals();addEventListener('resize',resize);resize();requestAnimationFrame(animate);
+})();
 </script>
-
 </body>
 </html>
